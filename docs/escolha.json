@@ -1,0 +1,17 @@
+{
+ "melhor": "item a item",
+ "escolhido": "popularidade",
+ "diferenca": [
+  0.082,
+  -0.014,
+  0.178
+ ],
+ "mrr": {
+  "item a item": 0.661,
+  "logística": 0.654,
+  "regras": 0.61,
+  "popularidade": 0.579,
+  "vizinhos": 0.576
+ },
+ "expansoes": 65
+}
