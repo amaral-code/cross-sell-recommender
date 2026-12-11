@@ -86,7 +86,8 @@ def relatorio():
              f"confirmados {achados['confirmado'].sum()}.\n\n"
              + _md(achados[["a", "b", "contas", "conf", "lift", "contas_novo", "conf_novo", "lift_novo", "p_novo", "confirmado"]]) + "\n")
     lista = L.lista()
-    s.append(f"## Lista\n\n{len(lista)} clientes ativos com oferta; {(lista['Regras_confirmadas'] != '').sum()} com regra confirmada.\n")
+    s.append(f"## Lista\n\n{len(lista)} clientes ativos com oferta, ordenada pelo {L.MODELO_DA_LISTA} (desvio 1 em docs/decisoes.md); "
+             f"{(lista['Regras_confirmadas'] != '').sum()} com regra confirmada, no sentido em que ela vale.\n")
     for p in ("docs", "imagens", "entregas"):
         (RAIZ / p).mkdir(exist_ok=True)
     (RAIZ / "docs" / "resultados.md").write_text("\n".join(s), encoding="utf-8", newline="\n")

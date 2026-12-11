@@ -40,4 +40,4 @@ Gerado por `python -m cross relatorio`. Modelo escolhido: **popularidade**.
 
 ## Lista
 
-385 clientes ativos com oferta; 194 com regra confirmada.
+385 clientes ativos com oferta, ordenada pelo item a item (desvio 1 em docs/decisoes.md); 121 com regra confirmada, no sentido em que ela vale.

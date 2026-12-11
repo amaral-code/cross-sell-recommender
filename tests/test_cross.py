@@ -100,7 +100,6 @@ def test_lista():
     assert fim[d["ID_NovaTech__c"]].isna().all()
 
 
-@pytest.mark.xfail(strict=True, reason="achado: a lista oferece pela popularidade e mostra regras ao contrário")
 def test_lista_contra_a_verdade_do_gerador():
     import sys
     from pathlib import Path
