@@ -98,3 +98,16 @@ def test_lista():
     assert all(o not in tem[c] for c, o in zip(d["ID_NovaTech__c"], d["Oferta_1"], strict=True))
     fim = s.groupby("account_id")["end_date"].max()
     assert fim[d["ID_NovaTech__c"]].isna().all()
+
+
+@pytest.mark.xfail(strict=True, reason="achado: a lista oferece pela popularidade e mostra regras ao contrário")
+def test_lista_contra_a_verdade_do_gerador():
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experimentos"))
+    from oferta_contra_a_verdade import chance, clientes, direcao_das_regras
+    x = clientes()
+    d = L.lista().merge(x, left_on="ID_NovaTech__c", right_index=True)
+    # a primeira oferta tem de ter chance verdadeira média de pelo menos 25% (a melhor possível é 28,9%)
+    assert np.mean([chance(o, t) for o, t in zip(d["Oferta_1"], d["tem"], strict=True)]) >= 0.25
+    assert direcao_das_regras()["ao_contrario"] == 0
