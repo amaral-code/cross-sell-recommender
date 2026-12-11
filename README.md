@@ -2,9 +2,39 @@
 
 [![CI](https://github.com/amaral-code/cross-sell-recommender/actions/workflows/ci.yml/badge.svg)](https://github.com/amaral-code/cross-sell-recommender/actions/workflows/ci.yml) [![Release](https://github.com/amaral-code/cross-sell-recommender/actions/workflows/release.yml/badge.svg)](https://github.com/amaral-code/cross-sell-recommender/actions/workflows/release.yml)
 
-[English below](#english)
+[English](README.en.md)
 
 Qual produto o vendedor deve oferecer a seguir para cada conta? Regras de associação e filtragem colaborativa, julgadas nas expansões que aconteceram. Os dados são sintéticos, do [gerador](https://github.com/amaral-code/novatech-data-generator) (01); a NovaTech é fictícia. É o projeto 18 da série.
+
+## Como explicar em 1 minuto
+
+1. **Problema:** o vendedor precisa saber o que oferecer a cada conta. Achar "quem compra X compra Y" é fácil. Difícil é saber se a regra vale em cliente novo e se acerta a próxima compra.
+2. **Decisão:** protocolo commitado antes de qualquer regra; pares conferidos em contas novas; a lista usa o item a item e mostra cada regra só no sentido em que ela vale. Alternativas e custo em [docs/decisoes.md](docs/decisoes.md).
+3. **Engenharia:** cada expansão vê só o que a conta tinha na véspera; 5 modelos (popularidade, regras com mlxtend, item a item, vizinhos, logística); escolha e teste separados no tempo; teste exato de Fisher para o sentido da regra.
+4. **Prova:** 4 de 25 pares se confirmam em 196 contas novas, e são as 4 afinidades do gerador. Na lista, a primeira oferta tem 27,0% de chance verdadeira de compra; a melhor possível é 28,9%.
+5. **O que deu errado:** com 65 expansões, a regra do protocolo ficou com a popularidade, que contra a verdade oferece só 15,8%. E o lift é simétrico: a lista mostrava 93 regras ao contrário, como "Assistente IA > Analytics".
+
+## Onde ele entra
+
+```mermaid
+flowchart LR
+    G["01 gerador<br/>contratos e expansões"] --> P["pares<br/>25 testados, 4 confirmados"]
+    G --> M["5 modelos<br/>escolha e teste no tempo"]
+    P --> L["lista para o CRM<br/>385 clientes, 2 ofertas"]
+    M --> L
+    L -. regra de 1ª venda .-> V["proposta do vendedor"]
+```
+
+## O que rodou e onde
+
+| Peça | Ferramenta | Onde roda | Por quê |
+| --- | --- | --- | --- |
+| Regras de associação | mlxtend (FP-Growth) | local e CI | pares com lift, suporte e confiança |
+| Modelos de ranking | pandas, scikit-learn (logística, vizinhos) | local e CI | comparar com a popularidade |
+| Sentido da regra | SciPy (Fisher unilateral) | local e CI | o lift não diz o sentido |
+| Escolha | `python -m cross validar` | CI, a cada push | a escolha refeita tem de bater com `escolha.json` |
+| Verdade do gerador | `experimentos/oferta_contra_a_verdade.py` | local | chance real de cada oferta |
+| Release | GitHub Actions na tag | GitHub | a lista refeita vai como anexo |
 
 ## Problema
 
@@ -19,7 +49,8 @@ Qual produto o vendedor deve oferecer a seguir para cada conta? Regras de associ
 | Modelos | popularidade, regras (mlxtend), item a item, vizinhos e logística |
 | Escolha | 65 expansões, jun/2024 a nov/2025; [commitada](docs/escolha.json) antes do teste |
 | Teste | 54 expansões, dez/2025 a nov/2026 |
-| Regras | 25 pares testados até nov/2025 e conferidos em 196 contas novas |
+| Regras | 25 pares testados até nov/2025 e conferidos em 196 contas novas; sentido pelo teste de Fisher |
+| Lista | item a item, com as regras no sentido em que valem |
 
 ## Resultado
 
@@ -53,7 +84,20 @@ No teste, **o campeão da escolha ficou abaixo da popularidade, e um dos piores 
 
 **3. A popularidade também não se separa do sorteio** (+0,04; de -0,04 a 0,13). Com até 5 candidatos, o acaso já acerta o primeiro em 32%, e a popularidade em 35%.
 
-**4. Lista para o CRM:** 385 clientes ativos com até duas ofertas, preço e a regra confirmada quando há (194 deles), em [`entregas/ofertas_por_cliente.csv`](entregas/ofertas_por_cliente.csv), com `ID_NovaTech__c`. Não foi carregada no Salesforce.
+**4. Contra a verdade, o item a item oferece melhor.** O gerador sabe a chance de compra de cada add-on. Nos 385 clientes da lista ([experimento](experimentos/oferta_contra_a_verdade.py)):
+
+| Modelo | Chance da oferta 1 | Melhor oferta em |
+| --- | ---: | ---: |
+| popularidade (escolha do protocolo) | 15,8% | 91 |
+| regras | 22,4% | 143 |
+| vizinhos | 23,5% | 191 |
+| logística | 26,1% | 272 |
+| **item a item (usado na lista)** | **27,0%** | **294** |
+| melhor possível | 28,9% | 385 |
+
+O teste de 54 expansões não tinha tamanho para ver essa diferença. A escolha gravada não mudou; a troca está só na lista e registrada como [desvio](docs/decisoes.md#desvios).
+
+**5. Lista para o CRM:** 385 clientes ativos com até duas ofertas, preço e a regra confirmada quando há (121 deles), em [`entregas/ofertas_por_cliente.csv`](entregas/ofertas_por_cliente.csv), com `ID_NovaTech__c`. Cada regra aparece só no sentido em que vale: Analytics > Assistente IA (p = 0,003), e não o contrário (p = 0,40). Não foi carregada no Salesforce.
 
 ## Recomendações
 
@@ -61,10 +105,18 @@ No teste, **o campeão da escolha ficou abaixo da popularidade, e um dos piores 
 2. **Não vender a ordem da lista como previsão.** Na expansão, ela empata com o sorteio.
 3. **Testar com vendedores** (metade com a regra, metade sem), como no [projeto 13](https://github.com/amaral-code/ab-testing-campaigns), antes de automatizar.
 
+## Falhas e achados
+
+| O que aconteceu | Como apareceu | O que mudou |
+| --- | --- | --- |
+| O campeão da escolha ficou abaixo da popularidade no teste | teste de 54 expansões, no protocolo | publicado como está: nenhum modelo provou ser melhor |
+| A popularidade oferecia 15,8% de chance, contra 27,0% do item a item | verdade do gerador, 11/12; teste xfail antes do conserto | a lista usa o item a item |
+| 93 de 235 regras na lista estavam ao contrário | a afinidade do gerador tem sentido, o lift não | Fisher unilateral; ficaram 142 menções, todas no sentido certo |
+
 ## Limites
 
 - **O teste não é cego:** a afinidade Analytics com Assistente IA está no README do gerador, e o [projeto 09](https://github.com/amaral-code/sql-revops-analytics) já tinha publicado Enterprise com Suporte Premium. O código que sorteia os produtos não foi relido, mas é desta mesma série.
-- **65 e 54 expansões é pouco.** Uma vantagem moderada pode existir e não aparecer.
+- **65 e 54 expansões é pouco.** A vantagem do item a item existe (pela verdade do gerador) e o teste não a viu. Uma empresa não tem o gerador: precisaria do teste com vendedores.
 - **Up-sell de plataforma não pode ser aprendido:** nenhuma conta trocou de plataforma.
 - **Juntos não é por causa:** Suporte Premium com Enterprise pode ser só efeito do porte da empresa.
 
@@ -82,19 +134,14 @@ No teste, **o campeão da escolha ficou abaixo da popularidade, e um dos piores 
 python -m venv .venv
 source .venv/Scripts/activate        # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
-pytest -q
+pytest -q                            # 21 testes
 python -m cross validar              # refaz a escolha
 python -m cross relatorio            # gráficos, resultados e a lista
+python experimentos/oferta_contra_a_verdade.py
 ```
 
----
+Rotina mensal e sintomas: [docs/runbook.md](docs/runbook.md).
 
-## English
-
-Cross-sell recommendation for NovaTech, a fictional B2B SaaS (synthetic data): association rules and simple collaborative filtering, judged on the expansions that actually happened. Project 18 of a series.
-
-**Result.** Of 25 product pairs, 7 looked real up to Nov 2025 and 4 held on 196 new accounts (Enterprise + Premium Support, lift 3.54; Analytics + AI Assistant, 2.42; Marketing Automation + API, 1.75; Enterprise + API, 1.87). For ranking the next offer no model proved better: item-to-item won selection (MRR 0.66 vs 0.58 for popularity) but the gap fitted the noise, so the pre-committed rule kept popularity. On the 54 test expansions the selection winner fell below popularity (0.60 vs 0.62) and one of the worst came first (neighbours, 0.70). Popularity itself is not separable from random order (0.57). **The test was not blind**, and the protocol says so.
-
-## Licença · License
+## Licença
 
 MIT
